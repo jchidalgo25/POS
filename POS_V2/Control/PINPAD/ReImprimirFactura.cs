@@ -220,6 +220,8 @@ namespace POS.Control.ReImprimirFactura
             try
             {
                 //((pos_tarjeta_transaccion)cmbTipoTransaccion.SelectedValue).idTipo
+
+                if (cmbTipoTransaccion.SelectedValue == null) return;
                 switch (((pos_tarjeta_transaccion)cmbTipoTransaccion.SelectedValue).idTipo)
                 {
                      case "01":

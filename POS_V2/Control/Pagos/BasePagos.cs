@@ -1861,29 +1861,88 @@ namespace POS.Control.Pagos
                 }
                 base12 += base12PromoIVAExcluye;
                 var iva = decimal.Round(base12 * porc_iva, 2);
-
+                //jchid cambio para arreglar los decimales que puede a ver entre factura y pinpad, tomando como base el valor de la factura y no el valor del pinpad, para calcular las bases e iva proporcional al pago que se esta realizando, esto con el fin de evitar que por redondeos se rechace la transaccion en el pinpad, ya que si se toma como base el valor del pinpad puede generar diferencias en los decimales y provocar rechazo en el pinpad, con este cambio se toma como base el valor de la factura para calcular las proporciones y asi evitar diferencias por redondeo entre factura y pinpad
                 if (porc_Desc2 > 0)
                 {
-                    base0 = base0 - decimal.Round((base0 / (base0 + base12)) * porc_Desc2, 2, MidpointRounding.AwayFromZero);
-                    base12 = base12 - decimal.Round((base12 / (base0 + base12)) * porc_Desc2, 2, MidpointRounding.AwayFromZero);
+                    var totalBase = base0 + base12;
+                    var desc0 = decimal.Round((base0 / totalBase) * porc_Desc2, 2, MidpointRounding.AwayFromZero);
+                    var desc12 = porc_Desc2 - desc0;
+
+                    base0 = base0 - desc0;
+                    base12 = base12 - desc12;
                     iva = decimal.Round(base12 * porc_iva, 2);
                 }
+
+                //trama.montoTotalTransaccion = valpag;
+
+                //if (decimal.Parse(txtValor.Text) == _factura.GetTotal())
+                //{
+                //    trama.montoBaseGravaIVa = decimal.Round((base12 * porc_pago), 2, MidpointRounding.AwayFromZero).ToString("N2").Replace(".", "").Replace(",", "").PadLeft(12, '0');
+                //    trama.montoBaseNoGravaIVa = decimal.Round(((base0 < decimal.Parse("0") ? decimal.Parse("0") : base0) * porc_pago), 2, MidpointRounding.ToEven).ToString("N2").Replace(".", "").Replace(",", "").PadLeft(12, '0');
+                //    trama.impuestoIvaTransaccion = decimal.Round((iva * porc_pago), 2, MidpointRounding.AwayFromZero).ToString("N2").Replace(".", "").Replace(",", "").PadLeft(12, '0');
+                //}
+                //else
+                //{
+
+                //    base12 = Decimal.Round(base12 * porc_pago, 2);
+                //    iva = decimal.Round(base12 * porc_iva, 2);
+                //    base0 = decimal.Parse(txtValor.Text) - base12 - iva;
+
+                //    if (base0 < decimal.Parse("0"))
+                //    {
+                //        porc_pago = TruncateDecimal(decimal.Parse(txtValor.Text) / _factura.GetTotal(), 2);
+                //        base12 = _factura.GetBase12DescPromoIVA(false);
+                //        base12PromoIVAExcluye = _factura.GetBase12DescPromoIVA(true);
+                //        if (_factura.GetPromoIva() > 0)
+                //        {
+                //            base12 = base12 - ((base12 * PorcPromo) / 100);
+                //        }
+                //        base12 += base12PromoIVAExcluye;
+                //        iva = decimal.Round(base12 * porc_iva, 2);
+
+                //        base12 = base12 * porc_pago;
+                //        iva = base12 * porc_iva;
+                //        base0 = decimal.Parse(txtValor.Text) - base12 - iva;
+                //    }
+
+                //    trama.montoBaseGravaIVa = (base12).ToString("N2").Replace(".", "").Replace(",", "").PadLeft(12, '0'); //12N 10N2D
+                //    trama.montoBaseNoGravaIVa = ((base0 < decimal.Parse("0") ? decimal.Parse("0") : base0)).ToString("N2").Replace(".", "").Replace(",", "").PadLeft(12, '0');//12N 10N2D
+                //    trama.impuestoIvaTransaccion = (iva).ToString("N2").Replace(".", "").Replace(",", "").PadLeft(12, '0');//12N 10N2D              
+                //}
+
                 trama.montoTotalTransaccion = valpag;
+
+                decimal totalParaTrama = decimal.Parse(txtValor.Text);
 
                 if (decimal.Parse(txtValor.Text) == _factura.GetTotal())
                 {
-                    trama.montoBaseGravaIVa = decimal.Round((base12 * porc_pago), 2, MidpointRounding.AwayFromZero).ToString("N2").Replace(".", "").Replace(",", "").PadLeft(12, '0');
-                    trama.montoBaseNoGravaIVa = decimal.Round(((base0 < decimal.Parse("0") ? decimal.Parse("0") : base0) * porc_pago), 2, MidpointRounding.ToEven).ToString("N2").Replace(".", "").Replace(",", "").PadLeft(12, '0');
-                    trama.impuestoIvaTransaccion = decimal.Round((iva * porc_pago), 2, MidpointRounding.AwayFromZero).ToString("N2").Replace(".", "").Replace(",", "").PadLeft(12, '0');
+                    // Pago total
+                    decimal b12Calc = decimal.Round((base12 * porc_pago), 2, MidpointRounding.AwayFromZero);
+                    decimal ivaCalc = decimal.Round((iva * porc_pago), 2, MidpointRounding.AwayFromZero);
+
+                    // base0 como RESIDUO: garantiza que b12 + b0 + iva == total siempre
+                    decimal b0Calc = totalParaTrama - b12Calc - ivaCalc;
+                    if (b0Calc < 0m) b0Calc = 0m;
+
+                    // Log de validación
+                    Control.Common.Logger.LogMessage(Control.Common.Enum.LogTypes.Info, "BasePagos",
+                        "ProcesaPinpadBackgroundMultiRed",
+                        $"CUADRE_TRAMA (pagoTotal): Total={totalParaTrama}, Base12={b12Calc}, Base0={b0Calc}, IVA={ivaCalc}, Suma={b12Calc + b0Calc + ivaCalc}, Cuadra={totalParaTrama == (b12Calc + b0Calc + ivaCalc)}");
+
+                    trama.montoBaseGravaIVa = b12Calc.ToString("N2").Replace(".", "").Replace(",", "").PadLeft(12, '0');
+                    trama.montoBaseNoGravaIVa = b0Calc.ToString("N2").Replace(".", "").Replace(",", "").PadLeft(12, '0');
+                    trama.impuestoIvaTransaccion = ivaCalc.ToString("N2").Replace(".", "").Replace(",", "").PadLeft(12, '0');
                 }
                 else
                 {
-
+                    // Pago parcial
                     base12 = Decimal.Round(base12 * porc_pago, 2);
                     iva = decimal.Round(base12 * porc_iva, 2);
+
+                    // base0 como residuo
                     base0 = decimal.Parse(txtValor.Text) - base12 - iva;
 
-                    if (base0 < decimal.Parse("0"))
+                    if (base0 < 0m)
                     {
                         porc_pago = TruncateDecimal(decimal.Parse(txtValor.Text) / _factura.GetTotal(), 2);
                         base12 = _factura.GetBase12DescPromoIVA(false);
@@ -1893,17 +1952,25 @@ namespace POS.Control.Pagos
                             base12 = base12 - ((base12 * PorcPromo) / 100);
                         }
                         base12 += base12PromoIVAExcluye;
+
+                        base12 = decimal.Round(base12 * porc_pago, 2);
                         iva = decimal.Round(base12 * porc_iva, 2);
 
-                        base12 = base12 * porc_pago;
-                        iva = base12 * porc_iva;
+                        // Residuo otra vez
                         base0 = decimal.Parse(txtValor.Text) - base12 - iva;
+                        if (base0 < 0m) base0 = 0m;
                     }
 
-                    trama.montoBaseGravaIVa = (base12).ToString("N2").Replace(".", "").Replace(",", "").PadLeft(12, '0'); //12N 10N2D
-                    trama.montoBaseNoGravaIVa = ((base0 < decimal.Parse("0") ? decimal.Parse("0") : base0)).ToString("N2").Replace(".", "").Replace(",", "").PadLeft(12, '0');//12N 10N2D
-                    trama.impuestoIvaTransaccion = (iva).ToString("N2").Replace(".", "").Replace(",", "").PadLeft(12, '0');//12N 10N2D              
+                    // Log de validación
+                    Control.Common.Logger.LogMessage(Control.Common.Enum.LogTypes.Info, "BasePagos",
+                        "ProcesaPinpadBackgroundMultiRed",
+                        $"CUADRE_TRAMA (pagoParcial): Total={txtValor.Text}, Base12={base12}, Base0={base0}, IVA={iva}, Suma={base12 + base0 + iva}, Cuadra={decimal.Parse(txtValor.Text) == (base12 + base0 + iva)}");
+
+                    trama.montoBaseGravaIVa = base12.ToString("N2").Replace(".", "").Replace(",", "").PadLeft(12, '0');
+                    trama.montoBaseNoGravaIVa = (base0 < 0m ? 0m : base0).ToString("N2").Replace(".", "").Replace(",", "").PadLeft(12, '0');
+                    trama.impuestoIvaTransaccion = iva.ToString("N2").Replace(".", "").Replace(",", "").PadLeft(12, '0');
                 }
+                // ============ FIN PARCHE - CUADRE DE COMPONENTES ============
 
                 trama.impuestoServicioTransaccion = "";//12N 10N2D
                 trama.popinaTransaccion = "";//12N 10N2D

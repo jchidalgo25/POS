@@ -1832,61 +1832,65 @@ namespace POS.Control.PINPAD
 
         private void cmbTipoTransaccion_SelectedIndexChanged(object sender, Telerik.WinControls.UI.Data.PositionChangedEventArgs e)
         {
-            var db = new POSEntities();
-            try
+            if (cmbTipoTransaccion.SelectedValue == null) return;
+
+
+            using (var db = new POSEntities())  // ← fix fuga de memoria
             {
-                cmbBancoTarjeta.DataSource = db.pos_tarjeta_tipopago.Where(x => x.idTipo == ((pos_tarjeta_transaccion)cmbTipoTransaccion.SelectedValue).idTipo).ToList();
-                cmbBancoTarjeta.DataMember = "idPago";
-                cmbBancoTarjeta.DisplayMember = "NombreTipoPago";
-                switch (((pos_tarjeta_transaccion)cmbTipoTransaccion.SelectedValue).idTipo)
+                try
                 {
-                    case "03":
-                        boxAnula.Top=157;
-                        boxAnula.Left = 21;
-                        boxAnula.Visible = true;
-                        // boxDiferido.Visible = false;
-                        boxDiferido.Visible = true;
-                        boxDiferido.Top = 10;
-                        boxDiferido.Left = 480;
+                    cmbBancoTarjeta.DataSource = db.pos_tarjeta_tipopago.Where(x => x.idTipo == ((pos_tarjeta_transaccion)cmbTipoTransaccion.SelectedValue).idTipo).ToList();
+                    cmbBancoTarjeta.DataMember = "idPago";
+                    cmbBancoTarjeta.DisplayMember = "NombreTipoPago";
+                    switch (((pos_tarjeta_transaccion)cmbTipoTransaccion.SelectedValue).idTipo)
+                    {
+                        case "03":
+                            boxAnula.Top = 157;
+                            boxAnula.Left = 21;
+                            boxAnula.Visible = true;
+                            // boxDiferido.Visible = false;
+                            boxDiferido.Visible = true;
+                            boxDiferido.Top = 10;
+                            boxDiferido.Left = 480;
 
-                        boxReimpresion.Top = 157;
-                        boxReimpresion.Left = 480;
-                        boxReimpresion.Visible = true;
+                            boxReimpresion.Top = 157;
+                            boxReimpresion.Left = 480;
+                            boxReimpresion.Visible = true;
 
-                        btnPagar.Text = "Anular";
-                        break;
-                    case "02":
-                        boxAnula.Visible = false;
-                        boxReimpresion.Visible = false;
-                        boxDiferido.Visible = true;
-                        boxDiferido.Top = 157;
-                        boxDiferido.Left = 21;
-                        //this.boxDiferido.Location = new System.Drawing.Point(21, 157);
-                        btnPagar.Text = "Realizar Pago";
-                        break;
-                    case "05":
-                        boxAnula.Visible = false;
-                        boxDiferido.Visible = false;
-                        boxReimpresion.Top = 157;
-                        boxReimpresion.Left = 21;
-                        boxReimpresion.Visible = true;
-                        btnPagar.Text = "Reimprimir";
-                        break;
-                    default:
-                        boxAnula.Visible = false;
-                        boxDiferido.Visible = false;
-                        boxReimpresion.Visible = false;
-                        btnPagar.Text = "Realizar Pago";
-                        break;
+                            btnPagar.Text = "Anular";
+                            break;
+                        case "02":
+                            boxAnula.Visible = false;
+                            boxReimpresion.Visible = false;
+                            boxDiferido.Visible = true;
+                            boxDiferido.Top = 157;
+                            boxDiferido.Left = 21;
+                            //this.boxDiferido.Location = new System.Drawing.Point(21, 157);
+                            btnPagar.Text = "Realizar Pago";
+                            break;
+                        case "05":
+                            boxAnula.Visible = false;
+                            boxDiferido.Visible = false;
+                            boxReimpresion.Top = 157;
+                            boxReimpresion.Left = 21;
+                            boxReimpresion.Visible = true;
+                            btnPagar.Text = "Reimprimir";
+                            break;
+                        default:
+                            boxAnula.Visible = false;
+                            boxDiferido.Visible = false;
+                            boxReimpresion.Visible = false;
+                            btnPagar.Text = "Realizar Pago";
+                            break;
+
+                    }
 
                 }
+                catch
+                {
 
-            }
-            catch
-            {
-
-            }
-           
+                }
+            }       
 
         }
 

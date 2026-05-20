@@ -120,6 +120,11 @@ namespace POS
         //loading object
         private frmLoading loading;
         //private frmMainTouchClte = new frmMainTouchClte(new Factura());
+
+        // Sn jchid carga de teclas configuradas desde inicio
+        private Dictionary<string, string> _teclasConfiguradas = new Dictionary<string, string>();
+        //end jchid
+
         private IntPtr captureKey(int nCode, IntPtr wp, IntPtr lp)
         {
             if (nCode >= 0)
@@ -3592,6 +3597,11 @@ namespace POS
                 Control.Common.Logger.LogMessage(Control.Common.Enum.LogTypes.Error, "MainWindow", "MainWindows_Load", "Ejecuta CargarMainWindow ");
                 CargarMainWindow();
 
+                //jchid cargar las teclas configuradas para el pos, como atajos de teclado para funciones del pos, ejemplo F1 para ayuda, F2 para abrir caja, etc.
+                Control.Common.Logger.LogMessage(Control.Common.Enum.LogTypes.Info, "MainWindow", "MainWindows_Load", "Ejecuta CargarTeclasConfiguradas");
+                CargarTeclasConfiguradas();
+
+
                 Control.Common.Logger.LogMessage(Control.Common.Enum.LogTypes.Error, "MainWindow", "MainWindows_Load", "Ejecuta HabilitarMenuInicial ");
                 HabilitarMenuInicial();
 
@@ -6426,18 +6436,43 @@ namespace POS
 
         }
 
+        private void CargarTeclasConfiguradas()
+        {
+            try
+            {
+                using (var db = new POSEntities())
+                {
+                    _teclasConfiguradas = db.core_parametro
+                        .Where(x => x.identificador == "POS_KEYBOARD")
+                        .GroupBy(x => x.valor)
+                        .ToDictionary(g => g.Key, g => g.First().parametro2);
+                }
+
+                Control.Common.Logger.LogMessage(
+                    Control.Common.Enum.LogTypes.Info,
+                    "MainWindows", "CargarTeclasConfiguradas",
+                    $"Teclas configuradas cargadas: {_teclasConfiguradas.Count} registros");
+            }
+            catch (Exception ex)
+            {
+                Control.Common.Logger.LogMessage(
+                    Control.Common.Enum.LogTypes.Error,
+                    "MainWindows", "CargarTeclasConfiguradas",
+                    $"Error al cargar teclas: {ex.Message}");
+
+                _teclasConfiguradas = new Dictionary<string, string>();
+            }
+        }
 
 
         private bool ProcesarTeclaDesdeParametro(Keys keyData)
         {
-            var db = new POSEntities();
             var strtecla = keyData.ToString();
-            var parkey = db.core_parametro
-                .FirstOrDefault(x => x.identificador == "POS_KEYBOARD" && x.valor == strtecla);
 
-            if (parkey == null) return false;
+            if (!_teclasConfiguradas.TryGetValue(strtecla, out var accion))
+                return false;
 
-            switch (parkey.parametro2)
+            switch (accion)
             {
                 case "GRABARFACTURA":
                     btnGrabar_Click(null, null);
